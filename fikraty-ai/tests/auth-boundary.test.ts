@@ -29,11 +29,14 @@ test("missing, malformed, or empty sessions fail closed", async () => {
 test("only the authenticated owner can access a project", async () => {
   const otherOwnerId = "7f1a2f2e-3b7d-4c9a-8f21-6b8e7d9c0a12";
   const sessions = { getCurrentSession: async () => ({ user: { id: ownerId } }) };
-  const projects = { findOwnerUserId: async (id: string) => id === "project-1" ? ownerId : otherOwnerId };
-  assert.deepEqual(await requireOwnedProject(sessions, projects, "project-1"), {
-    id: "project-1", ownerUserId: ownerId,
+  const projectId = "8f1a2f2e-3b7d-4c9a-8f21-6b8e7d9c0a13";
+  const otherProjectId = "9f1a2f2e-3b7d-4c9a-8f21-6b8e7d9c0a14";
+  const projects = { findOwnerUserId: async (id: string) => id === projectId ? ownerId : otherOwnerId };
+  assert.deepEqual(await requireOwnedProject(sessions, projects, projectId), {
+    id: projectId, ownerUserId: ownerId,
   });
-  await assert.rejects(requireOwnedProject(sessions, projects, "project-2"), (error: unknown) => error instanceof Error && "code" in error && error.code === "NOT_FOUND");
+  await assert.rejects(requireOwnedProject(sessions, projects, otherProjectId), (error: unknown) => error instanceof Error && "code" in error && error.code === "NOT_FOUND");
+  await assert.rejects(requireOwnedProject(sessions, projects, "not-a-uuid"), (error: unknown) => error instanceof Error && "code" in error && error.code === "NOT_FOUND");
 });
 
 test("project access rejects unauthenticated requests before looking up ownership", async () => {
