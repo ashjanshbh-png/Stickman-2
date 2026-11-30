@@ -98,7 +98,7 @@ export class QuotaService implements UsageGuard {
   async recordUsage(input: RecordUsageInput): Promise<void> {
     if (!input.userId || !input.provider || !input.model ||
         !Number.isSafeInteger(input.unitsUsed) || input.unitsUsed < 0 ||
-        !Number.isFinite(input.latencyMs) || input.latencyMs < 0) {
+        !Number.isFinite(input.latencyMs) || input.latencyMs < 0 || !Number.isSafeInteger(Math.ceil(input.latencyMs))) {
       throw new Error("Invalid usage record");
     }
 
