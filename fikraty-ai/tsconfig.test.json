@@ -22,7 +22,8 @@
     "src/modules/ai-engine/types.ts",
     "src/modules/auth/**/*.ts",
     "src/modules/projects/**/*.ts",
-    "src/modules/projects/**/*.ts"
+    "src/modules/projects/**/*.ts",
+    "tests/postgres-projects.test.ts"
   ],
   "exclude": [
     "node_modules",
