@@ -43,6 +43,6 @@ test("project access rejects unauthenticated requests before looking up ownershi
   let lookedUp = false;
   const sessions = { getCurrentSession: async () => null };
   const projects = { findOwnerUserId: async () => { lookedUp = true; return ownerId; } };
-  await assert.rejects(requireOwnedProject(sessions, projects, "project-1"), AuthenticationRequiredError);
+  await assert.rejects(requireOwnedProject(sessions, projects, "8f1a2f2e-3b7d-4c9a-8f21-6b8e7d9c0a13"), AuthenticationRequiredError);
   assert.equal(lookedUp, false);
 });
