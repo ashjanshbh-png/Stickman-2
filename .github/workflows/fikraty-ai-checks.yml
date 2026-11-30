@@ -29,6 +29,8 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: TypeScript check
         run: npm run typecheck
+      - name: Usage guard unit and concurrency tests
+        run: npm test
       - name: ESLint check
         run: npm run lint
       - name: Production build
