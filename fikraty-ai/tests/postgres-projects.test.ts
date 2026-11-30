@@ -73,11 +73,11 @@ test("unauthenticated project operations are rejected before repository access",
   const pool = new Pool({ connectionString: process.env.DATABASE_URL });
   let queryCount = 0;
   const repo = new PostgresProjectRepository({
-    query: async (...args: Parameters<Pool["query"]>) => {
+    query: async () => {
       queryCount += 1;
-      return pool.query(...args);
+      throw new Error("Repository should not be reached");
     },
-  } as Pool);
+  } as unknown as Pool);
   const service = new ProjectService({ getCurrentSession: async () => null }, repo);
   try {
     await assert.rejects(service.list(), AuthenticationRequiredError);
