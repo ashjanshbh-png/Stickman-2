@@ -110,9 +110,15 @@ export class QuotaService implements UsageGuard {
         if (input.success && input.unitsUsed > reservation.units) {
           throw new Error("Reported usage exceeds reserved units");
         }
-        // Reservation remains charged on success; failure logs should normally
-        // be written after release and therefore must not finalize it here.
+        // Reconcile the initial reservation to actual provider usage atomically.
+        // The unused portion is returned to both user and system counters.
         if (!input.success) throw new Error("Release failed reservations before logging failure");
+        await tx.settleUsageCounters({
+          userId: reservation.userId,
+          capability: reservation.capability,
+          reservedUnits: reservation.units,
+          actualUnits: input.unitsUsed,
+        });
         await tx.setReservationStatus(input.reservationId, "committed");
       } else if (input.success) {
         throw new Error("Successful usage requires a reservation");
@@ -129,6 +135,30 @@ export class QuotaService implements UsageGuard {
         latencyMs: input.latencyMs,
         errorCode: input.errorCode,
       });
+    });
+  }
+
+  /**
+   * Reclaims timed-out reservations in bounded batches. The repository must
+   * use row locks with SKIP LOCKED so multiple workers cannot release twice.
+   */
+  async reapExpiredReservations(batchSize = 100): Promise<number> {
+    if (!Number.isSafeInteger(batchSize) || batchSize < 1 || batchSize > 500) {
+      throw new Error("Invalid reservation cleanup batch size");
+    }
+    const now = new Date();
+    return this.repository.withTransaction(async (tx) => {
+      const expired = await tx.getExpiredReservationsForUpdate(now, batchSize);
+      for (const reservation of expired) {
+        if (reservation.status !== "reserved" || reservation.expiresAt > now) continue;
+        await tx.releaseUsageCounters({
+          userId: reservation.userId,
+          capability: reservation.capability,
+          units: reservation.units,
+        });
+        await tx.setReservationStatus(reservation.id, "released");
+      }
+      return expired.filter((item) => item.status === "reserved" && item.expiresAt <= now).length;
     });
   }
 
