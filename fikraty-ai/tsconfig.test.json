@@ -21,6 +21,7 @@
     "src/modules/usage-guard/**/*.ts",
     "src/modules/ai-engine/types.ts",
     "src/modules/auth/**/*.ts",
+    "src/modules/projects/**/*.ts",
     "src/modules/projects/**/*.ts"
   ],
   "exclude": [
