@@ -28,6 +28,11 @@ test("PostgreSQL project operations are isolated by owner at query level", {
       [ownerA, ownerB, `${ownerA}@projects.test`, `${ownerB}@projects.test`],
     );
 
+    await assert.rejects(
+      repo.create(randomUUID(), { name: "Orphan project", projectType: "content" }),
+      (error: unknown) => typeof error === "object" && error !== null && "code" in error && error.code === "23503",
+    );
+
     const created = await serviceA.create({
       name: "Private draft",
       projectType: "content",
