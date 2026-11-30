@@ -9,6 +9,10 @@ on:
       - ".github/workflows/fikraty-ai-checks.yml"
   workflow_dispatch:
 
+concurrency:
+  group: fikraty-ai-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
