@@ -1,9 +1,5 @@
 import type { AiCapability } from "../ai-engine/types";
 
-/**
- * Persistent quota rows. Missing rows must be treated as unconfigured and
- * denied by the caller; repositories must not silently invent unlimited caps.
- */
 export interface UserQuotaRow {
   userId: string;
   capability: AiCapability;
@@ -11,8 +7,8 @@ export interface UserQuotaRow {
   monthlyLimit: number;
   usedToday: number;
   usedThisMonth: number;
-  /** UTC date in YYYY-MM-DD form. */
   lastResetDate: string;
+  lastResetMonth: string;
 }
 
 export interface SystemCapRow {
@@ -21,31 +17,35 @@ export interface SystemCapRow {
   monthlySystemLimit: number;
   usedSystemToday: number;
   usedSystemThisMonth: number;
+  lastResetDate: string;
+  lastResetMonth: string;
+}
+
+export type ReservationStatus = "reserved" | "committed" | "released";
+
+export interface UsageReservationRow {
+  id: string;
+  userId: string;
+  capability: AiCapability;
+  units: number;
+  status: ReservationStatus;
+  expiresAt: Date;
 }
 
 /**
- * Operations available only inside a database transaction.
- *
- * get*ForUpdate must issue row-level locks (or an equivalent atomic
- * serialization mechanism). All reads, quota checks, counter updates, and
- * usage-log writes for one reservation must share the same transaction.
+ * Transaction-scoped persistence API. Implementations must use database row
+ * locks, deterministic lock order (user quota, then system cap), and atomically
+ * reset daily/monthly counters to the supplied UTC date/month before returning.
+ * Missing quota configuration must never create unlimited defaults.
  */
 export interface UsageTransaction {
-  getUserQuotaForUpdate(
-    userId: string,
-    capability: AiCapability,
-  ): Promise<UserQuotaRow>;
-
-  getSystemCapForUpdate(
-    capability: AiCapability,
-  ): Promise<SystemCapRow>;
-
-  incrementUsageCounters(params: {
-    userId: string;
-    capability: AiCapability;
-    units: number;
-  }): Promise<void>;
-
+  getUserQuotaForUpdate(userId: string, capability: AiCapability, utcDate: string, utcMonth: string): Promise<UserQuotaRow | null>;
+  getSystemCapForUpdate(capability: AiCapability, utcDate: string, utcMonth: string): Promise<SystemCapRow | null>;
+  reserveUsageCounters(params: { userId: string; capability: AiCapability; units: number }): Promise<void>;
+  createReservation(params: { id: string; userId: string; capability: AiCapability; units: number; expiresAt: Date }): Promise<void>;
+  getReservationForUpdate(id: string): Promise<UsageReservationRow | null>;
+  setReservationStatus(id: string, status: Exclude<ReservationStatus, "reserved">): Promise<void>;
+  releaseUsageCounters(params: { userId: string; capability: AiCapability; units: number }): Promise<void>;
   insertUsageLog(params: {
     userId: string;
     projectId?: string;
@@ -59,55 +59,27 @@ export interface UsageTransaction {
   }): Promise<void>;
 }
 
-/**
- * Persistence boundary for usage and quota enforcement.
- *
- * The transaction callback must commit all its changes together or roll
- * everything back. Implementations must use PostgreSQL transactions and
- * deterministic lock ordering (user quota, then system cap) to reduce
- * deadlock risk. Never implement production quota enforcement with
- * process-local memory counters.
- */
 export interface UsageRepository {
-  withTransaction<T>(
-    operation: (transaction: UsageTransaction) => Promise<T>,
-  ): Promise<T>;
+  /** Commit every callback mutation together or roll all of them back. */
+  withTransaction<T>(operation: (transaction: UsageTransaction) => Promise<T>): Promise<T>;
 }
 
-/**
- * Validate untrusted configuration and counter values before doing arithmetic.
- * Limits must be finite non-negative integers; units must be positive integers.
- */
 export function assertValidQuotaRow(row: UserQuotaRow): void {
-  const values = [
-    row.dailyLimit,
-    row.monthlyLimit,
-    row.usedToday,
-    row.usedThisMonth,
-  ];
-
-  if (
-    !row.userId ||
-    !row.capability ||
-    !/^\d{4}-\d{2}-\d{2}$/.test(row.lastResetDate) ||
-    values.some((value) => !Number.isSafeInteger(value) || value < 0)
-  ) {
+  const values = [row.dailyLimit, row.monthlyLimit, row.usedToday, row.usedThisMonth];
+  if (!row.userId || !row.capability ||
+      !/^\\d{4}-\\d{2}-\\d{2}$/.test(row.lastResetDate) ||
+      !/^\\d{4}-\\d{2}$/.test(row.lastResetMonth) ||
+      values.some((value) => !Number.isSafeInteger(value) || value < 0)) {
     throw new Error("Invalid user quota row");
   }
 }
 
 export function assertValidSystemCapRow(row: SystemCapRow): void {
-  const values = [
-    row.dailySystemLimit,
-    row.monthlySystemLimit,
-    row.usedSystemToday,
-    row.usedSystemThisMonth,
-  ];
-
-  if (
-    !row.capability ||
-    values.some((value) => !Number.isSafeInteger(value) || value < 0)
-  ) {
+  const values = [row.dailySystemLimit, row.monthlySystemLimit, row.usedSystemToday, row.usedSystemThisMonth];
+  if (!row.capability ||
+      !/^\\d{4}-\\d{2}-\\d{2}$/.test(row.lastResetDate) ||
+      !/^\\d{4}-\\d{2}$/.test(row.lastResetMonth) ||
+      values.some((value) => !Number.isSafeInteger(value) || value < 0)) {
     throw new Error("Invalid system cap row");
   }
 }
