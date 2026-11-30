@@ -179,6 +179,8 @@ export class QuotaService implements UsageGuard {
         userId: reservation.userId,
         capability: reservation.capability,
         units: reservation.units,
+        reservedDate: reservation.reservedDate,
+        reservedMonth: reservation.reservedMonth,
       });
       await tx.setReservationStatus(reservationId, "released");
     });
