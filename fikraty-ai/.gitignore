@@ -10,4 +10,4 @@ coverage/
 !.env.example
 .DS_Store
 .vercel/
-*.tsbuildinfo
+*.tsbuildinfo.test-dist/
