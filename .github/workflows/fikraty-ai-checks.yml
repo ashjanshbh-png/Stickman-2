@@ -1,0 +1,35 @@
+name: Fikraty AI checks
+
+on:
+  push:
+    branches:
+      - fikraty-ai-work
+    paths:
+      - "fikraty-ai/**"
+      - ".github/workflows/fikraty-ai-checks.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: fikraty-ai
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: TypeScript check
+        run: npm run typecheck
+      - name: ESLint check
+        run: npm run lint
+      - name: Production build
+        run: npm run build
