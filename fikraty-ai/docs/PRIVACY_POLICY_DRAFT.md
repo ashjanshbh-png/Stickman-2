@@ -8,8 +8,9 @@ Fikraty AI is a planned bilingual service for creating social-media content and 
 ## 2. Data we may process
 The planned service may process:
 - Account details needed for registration and account security.
+- Temporary guest-session identifiers needed to provide a limited trial and prevent abuse.
 - Ideas, prompts, product details, contact details, and preferences submitted by the user.
-- Uploaded images and AI-generated images/text.
+- Uploaded images and AI-generated images/text, if generation is enabled in a future release.
 - Project, library, quota, billing/cost, and security-event records.
 - Technical information needed to operate and protect the service.
 
@@ -19,13 +20,13 @@ Do not submit highly sensitive personal information or images of people unless t
 Data will be used only to provide requested generation, save and display the user's library, protect accounts, prevent abuse, measure service reliability and costs, and meet legal obligations.
 
 ## 4. AI processors and external services
-The service may send the minimum necessary prompt and image data to an AI provider only after that provider's terms, commercial rights, security, retention, and data-use practices have been reviewed and disclosed. The provider list must be named here before launch. No provider is currently approved by this draft.
+The service may send the minimum necessary prompt and image data to an AI provider only after that provider's terms, commercial rights, security, retention, and data-use practices have been reviewed and disclosed. The provider list must be named here before launch. No provider is currently approved. No AI provider may be used if it would exceed the approved USD 0 monthly AI budget.
 
 ## 5. User content and privacy
-Saved projects and media are intended to be private to the account that created them. The service will not deliberately distribute one user's creations to another user. This does not guarantee global uniqueness of generated outputs.
+Saved projects and media are intended to be private to the account that created them. Guests may try a limited feature when available, but do not receive a permanent server-side library. The service will not deliberately distribute one user's creations to another user. This does not guarantee global uniqueness of generated outputs.
 
 ## 6. Retention and deletion
-Retention periods, backup expiry, account deletion workflow, and any legally required retention must be defined before launch. Users should be able to request deletion of their account and associated content, subject to clearly disclosed legal exceptions.
+The approved product requirement is to retain saved projects and their associated media for **30 days after the project's last activity**, then delete them from active systems. Users should be able to delete projects earlier. Temporary guest files should be deleted when processing/sharing no longer requires them, subject to a short technical cleanup window that must be specified before launch. Backup expiry, account deletion workflow, and any legally required retention exceptions must be documented before launch; deletion from active systems must not be described as immediate deletion from immutable backups.
 
 ## 7. Security
 The service intends to use server-side secrets, access controls, private media storage, quotas, and security monitoring. No internet service can guarantee absolute security.
@@ -45,4 +46,4 @@ Insert the operator's contact details and describe applicable rights (access, co
 ## 12. Changes
 The final policy must include an effective date and a process for notifying users of material changes.
 
-**Publication gate:** Do not publish this draft as the final privacy policy until the operator identity, data map, vendors, retention periods, transfer locations, contact route, and applicable-law review are complete.
+**Publication gate:** Do not publish this draft as the final privacy policy until the operator identity, data map, vendors, retention periods, backup expiry, transfer locations, contact route, and applicable-law review are complete.
