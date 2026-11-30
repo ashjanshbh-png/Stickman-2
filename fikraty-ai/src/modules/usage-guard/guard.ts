@@ -88,6 +88,8 @@ export class QuotaService implements UsageGuard {
         capability: input.capability,
         units,
         expiresAt: new Date(now.getTime() + ttl),
+        reservedDate: utcDate,
+        reservedMonth: utcMonth,
       });
       return { allowed: true, reservationId };
     });
@@ -119,6 +121,8 @@ export class QuotaService implements UsageGuard {
           capability: reservation.capability,
           reservedUnits: reservation.units,
           actualUnits: input.unitsUsed,
+          reservedDate: reservation.reservedDate,
+          reservedMonth: reservation.reservedMonth,
         });
         await tx.setReservationStatus(input.reservationId, "committed");
       } else if (input.success) {
@@ -156,6 +160,8 @@ export class QuotaService implements UsageGuard {
           userId: reservation.userId,
           capability: reservation.capability,
           units: reservation.units,
+          reservedDate: reservation.reservedDate,
+          reservedMonth: reservation.reservedMonth,
         });
         await tx.setReservationStatus(reservation.id, "released");
       }
