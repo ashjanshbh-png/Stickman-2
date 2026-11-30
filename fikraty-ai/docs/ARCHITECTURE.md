@@ -1,186 +1,146 @@
 # Fikraty AI — Architecture Blueprint
 
-**Status:** Initial logical architecture; technology choices remain unapproved  
-**Scope:** MVP only  
-**Location:** fikraty-ai/ on branch fikraty-ai-work
+**Status:** Approved logical architecture; vendor selections remain open  
+**Scope:** MVP  
+**Working location:** `fikraty-ai/` on `fikraty-ai-work`
 
-## 1. Architecture principles
+## 1. Architecture decisions
 
-1. Keep Fikraty AI independent of all other repositories and projects.
-2. Keep the browser client separate from privileged server-side operations.
-3. Keep AI providers replaceable through a provider adapter interface.
-4. Make privacy, authorization, cost control, and license review part of the design.
-5. Prefer maintained, well-documented components with clear commercial-use terms.
-6. Do not commit secrets, user uploads, generated private media, or production data to Git.
-7. Do not select a technology solely because it is popular or has a free tier.
+1. Use a modular monolith initially: one Next.js application with clear client, server, domain, and infrastructure boundaries.
+2. The browser is untrusted. All privileged operations, identity checks, quotas, and provider calls run server-side.
+3. AI providers are replaceable behind one internal adapter contract; UI and workflows never depend on provider SDKs.
+4. PostgreSQL is the preferred relational data model for users, projects, generation jobs, assets, and usage records. A managed vendor/region is not selected yet.
+5. Binary images belong in private object storage; the database stores metadata and storage keys, not image bytes.
+6. Enforce the approved **USD 0/month AI budget**. No paid provider, paid trial, billing-enabled account, or automatic paid fallback.
+7. Registration is optional for limited guest trial; account required for persistent private saving.
+8. Saved projects and associated media expire 30 days after last activity. Guest temporary files have a shorter documented cleanup lifecycle.
+9. Keep the app independent from other projects and repositories.
 
 ## 2. Logical system
 
     Mobile / Desktop Browser
               |
-              v
-    Responsive Web Client (Arabic RTL / English LTR)
+       Responsive Web UI
+       Arabic RTL / English LTR
               |
-              v
-        Application Backend
-       /       |        |       \
-      v        v        v        v
-    Auth    Content   Private   Usage & Cost
-            Workflows Library   Controls
-       \       |        |       /
-              v
-      Generation Orchestrator
-              |
-      Provider Adapter Layer
-          /          \
-         v            v
-    Approved Text  Approved Image
-      Provider       Provider
+       Next.js Server Layer
+       /       |          \
+   Identity  Workflows   Quotas
+       \       |          /
+        Generation Orchestrator
+                  |
+           Provider Adapter
+             /        \
+       Text API      Image API
+       (only if approved $0)
+                  |
+        PostgreSQL + Private
+          Object Storage
 
-    Backend ---> Database
-    Backend ---> Private Object Storage
-    Backend ---> Security / Audit Logs
-
-This diagram describes responsibilities, not a commitment to a particular framework, cloud, or vendor.
+The diagram describes boundaries, not an approval of any cloud vendor or AI provider.
 
 ## 3. Client responsibilities
 
-The client is responsible for:
 - Responsive screens and accessible interactions.
-- Arabic and English language selection.
-- Correct RTL/LTR direction.
+- Arabic/English language selection and RTL/LTR.
 - Idea and advertisement forms.
-- Previewing generated text and images.
-- User-approved save, download, and share actions.
-- Clear progress, error, retry, and usage-limit messages.
+- Preview and user-approved save, download, and share.
+- Clear guest limits, loading, unavailable, error, and retry states.
+- Never contain provider API keys, storage credentials, or privileged tokens.
+- Never call an AI provider API directly.
 
-The client must never contain provider API keys or privileged storage credentials. It must not call paid generation APIs directly.
+## 4. Server-side modules
 
-## 4. Backend modules
+### 4.1 Identity and access
+- Verify signed guest sessions and authenticated account sessions.
+- Treat all browser-supplied identifiers as untrusted.
+- Require account authentication for persistent library operations.
+- Check ownership on every read, update, delete, and download.
+- Support revocation and account deletion.
 
-### 4.1 Authentication and authorization
-- Establish and verify user identity.
-- Enforce ownership checks on every private project, image, and saved result.
-- Prevent one user from reading or modifying another user's data.
-- Support account deletion and session revocation.
-
-### 4.2 Content workflow
+### 4.2 Content workflows
 - Validate and normalize user input.
 - Manage idea-to-content and advertisement workflows.
-- Store user-selected language, platform, and optional creative preferences.
-- Return structured results for user review.
+- Return structured outputs for user review.
+- Do not invent factual product claims, prices, or contact information.
 
 ### 4.3 Generation orchestrator
-- Select only providers that have passed legal, privacy, security, and cost approval gates.
-- Apply per-user and system-wide usage limits.
-- Handle provider timeouts, retries, and failures safely.
-- Record provider, model, request metadata, estimated cost, and outcome without unnecessarily retaining sensitive prompt data.
-- Avoid duplicate charges when retrying requests where the provider supports idempotency.
+- Check feature kill switch, guest/user quotas, global zero-cost gate, and provider approval before any provider request.
+- Apply bounded timeouts, safe retries, and idempotency where supported.
+- Record provider/model, duration, outcome, and verified cost without unnecessarily retaining raw prompts.
+- No fallback to an unapproved provider.
+- While no provider passes the $0/commercial/privacy gate, generation endpoints remain disabled.
 
-### 4.4 Provider adapters
+### 4.4 Provider adapter contract
 
-Each provider adapter must implement a common internal contract for supported operations, error handling, timeouts, and usage reporting. Provider-specific SDKs and credentials remain server-side.
+Application workflows depend only on an internal contract such as:
 
-A provider is disabled by default until its official API, commercial terms, data handling, pricing, quota, and technical limits have been reviewed and documented.
+- `generateHooks(input, context)`
+- `generateImage(input, context)`
 
-### 4.5 Private media library
-- Store metadata in the database and binary media in private object storage.
-- Use authorization-checked access or short-lived signed URLs.
-- Validate file type, size, and actual file content on upload.
-- Define retention and deletion behavior.
-- Never expose a public bucket for private user creations.
+The contract must define normalized input/output types, timeout behavior, normalized errors, provider/model metadata, usage/cost reporting, and optional idempotency support. Concrete provider SDKs and credentials stay in server-only modules. A mock adapter may be used in automated tests, clearly marked as test-only; it must never be presented as real AI generation to end users.
 
-### 4.6 Usage and cost controls
-- Track generation attempts and successful outputs.
-- Enforce configurable limits before calling a provider.
-- Maintain a kill switch for each provider and for all generation.
-- Separate free quota from paid provider usage.
-- Alert operators when spending or error rates exceed approved thresholds.
+### 4.5 Data and media
+- PostgreSQL stores relational records and ownership metadata.
+- Private object storage stores uploaded/generated binary files.
+- Store opaque object keys, content type, byte size, dimensions, checksum, owner, and lifecycle timestamps in PostgreSQL.
+- Use authorization-checked delivery or short-lived signed URLs.
+- No public bucket for private user creations.
 
-## 5. Core data model (conceptual)
+### 4.6 Quotas and observability
+- Enforce short-window rate limits and longer-period quotas separately.
+- Use a shared atomic store for production counters; process-memory counters are test/development only.
+- With a $0 AI ceiling, the global AI budget guard is a hard deny unless a provider is formally approved with a genuinely zero-cost API allowance and no billing exposure.
+- Record latency and outcome for every provider attempt. Record cost only from authoritative provider usage/pricing evidence; do not guess.
+- Log request IDs and safe metadata, not secrets or unnecessary private prompt content.
 
-| Record | Purpose | Privacy rule |
-|---|---|---|
-| User | Account identity and preferences | User can access only their own profile |
-| Project | A content or advertisement task | Owner-only |
-| GenerationJob | Request state, provider, outcome, usage | Owner-only; minimize prompt retention |
-| GeneratedAsset | Image and related metadata | Owner-only |
-| SavedCopy | Hooks, captions, CTA, hashtags | Owner-only |
-| ProviderConfig | Server-side provider configuration | Operator-only; secrets stored separately |
-| UsageRecord | Quota and cost accounting | User sees only their own usage |
-| LicenseRecord | Third-party component review | Maintainer-controlled |
-| AuditEvent | Security-sensitive actions | Restricted access and limited retention |
+## 5. Main request flows
 
-This is a conceptual model. Field definitions and database technology will be decided separately.
+### Guest trial
+1. Visitor receives a short-lived signed guest session.
+2. Server validates input and checks guest/global limits.
+3. If a zero-cost provider has not been approved, the server returns a clear disabled/unavailable result without calling any external AI service.
+4. Guest results, when eventually available, are temporary; no permanent server-side library.
 
-## 6. Main request flow
+### Signed-in project
+1. User authenticates.
+2. Server validates request and checks account quota.
+3. Orchestrator checks the global zero-cost guard and provider approval.
+4. Approved adapter is called only if every gate passes.
+5. Server validates response, records usage, and stores project/asset metadata.
+6. Every later access verifies ownership.
+7. Project and related assets expire 30 days after last activity, unless deleted earlier.
 
-1. User signs in and submits a content or advertisement request.
-2. Backend authenticates the user and validates the request.
-3. Backend checks authorization, quotas, provider availability, and system spending limits.
-4. Orchestrator calls an approved provider through its adapter.
-5. Backend validates the provider response and records usage.
-6. Result is stored privately and associated with the requesting user.
-7. Client displays the result for review.
-8. User chooses whether to save, download, or share it.
+## 6. Security baseline
 
-If a provider fails, the backend returns a clear error. It must not silently switch to an unreviewed provider or create an unapproved paid request.
+- HTTPS and secure headers in production.
+- Server-only secrets, separated by environment.
+- Schema validation and request-size limits.
+- Secure, revocable sessions.
+- Ownership checks on every private resource.
+- Explicit CORS origins and CSRF controls for cookie-authenticated mutations.
+- Atomic distributed rate limits and quotas.
+- Upload signature/format/size/dimension validation and safe decoding.
+- Private object storage and short-lived authorized access.
+- Safe error responses and minimal security logging.
+- Dependency lockfile, license inventory, vulnerability checks, backup and restore tests.
 
-## 7. Security baseline
+## 7. Retention and privacy
 
-- HTTPS for all production traffic.
-- Server-side secret management; no secrets in source code, browser bundles, logs, or Git history.
-- Authorization checks on every private resource.
-- Input validation and output encoding.
-- Upload size/type/content validation and malware scanning where appropriate.
-- Rate limiting and abuse prevention.
-- CSRF protection where cookie-based sessions are used.
-- Secure session handling and password recovery if passwords are supported.
-- Least-privilege database and storage credentials.
-- Dependency updates and vulnerability monitoring.
-- Backups, restore testing, and an incident-response procedure.
-- Avoid logging raw credentials, private images, or unnecessary personal content.
+- Saved projects and associated media: 30 days after last activity.
+- Early user deletion must be supported.
+- Guest temporary media: delete as soon as processing/sharing no longer needs it, within a documented short cleanup window.
+- Expiry applies to database rows, original objects, thumbnails, and derived files.
+- Backup expiry and legally required exceptions must be disclosed before launch.
+- Never deliberately distribute one user's output to another user. Do not promise global uniqueness.
 
-## 8. Privacy and uniqueness safeguards
+## 8. Deployment boundaries
 
-- Tenant isolation is mandatory.
-- Generated results are not placed in a shared user-facing content pool.
-- Do not deliberately serve one user's generated asset or hook to another user.
-- Similarity checks may help reduce accidental repetition but cannot guarantee global uniqueness.
-- Define data retention, deletion, and backup-expiration rules before launch.
-- Review each AI provider's retention and training terms before sending user content.
+Development, CI, staging, and production must be separate. Do not copy production user data or secrets into development. Hosting, database region, object storage, and shared rate-limit vendor remain unselected until commercial terms, regional availability, privacy, security, and total cost are reviewed.
 
-## 9. Sharing design
+## 9. Current approval state
 
-Use the browser/device native sharing capability when supported. Share only the asset and text the user selected. Do not append referral URLs, promotional links, or tracking parameters. Provide a download/copy fallback. Sharing must be initiated by an explicit user action.
-
-## 10. Deployment boundaries
-
-Development, testing, and production environments must be separate. Production secrets and user data must never be copied into development fixtures. A deployment must be reversible, monitored, and documented. Hosting and storage providers remain undecided until their terms, geographic availability, privacy posture, pricing, and commercial use are checked.
-
-## 11. Decisions still open
-
-The following decisions must be researched and recorded before implementation:
-- Frontend framework and build tooling.
-- Backend framework and runtime.
-- Database and migration tooling.
-- Authentication approach.
-- Private object storage and media delivery.
-- Hosting and deployment platform.
-- Image and text generation providers.
-- Analytics and advertising provider, if any.
-- Logging, monitoring, and backup services.
-
-For every candidate, verify current maintenance, security history, exact license or service terms, commercial-use rights, free-tier limits, regional availability, and realistic operating cost.
-
-## 12. Architecture approval gates
-
-No candidate is approved until:
-1. Its exact license or service terms are identified.
-2. Commercial use is permitted for the intended deployment.
-3. Data handling and privacy implications are understood.
-4. Security and maintenance status are acceptable.
-5. Total cost and free-tier limitations are documented.
-6. It can be removed or replaced without compromising user data.
-
-**Current decision:** Approve this logical separation as the planning baseline only. No framework, hosting vendor, database, or AI provider is approved by this document.
+- Approved: modular-monolith boundaries, adapter pattern, PostgreSQL relational direction, private object-storage separation, guest/account split, 30-day retention, $0 AI budget guard.
+- Not yet selected: managed PostgreSQL vendor/region, object-storage vendor, authentication service, shared rate-limit service, hosting.
+- Not approved: any AI provider.
+- No runtime security, authentication, database, object storage, or real AI integration is claimed to be complete by this architecture document.
