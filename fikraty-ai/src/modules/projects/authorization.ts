@@ -1,4 +1,5 @@
 import {
+  isUuid,
   requireAuthenticatedUser,
   ResourceNotFoundError,
   type SessionProvider,
@@ -24,7 +25,7 @@ export async function requireOwnedProject(
   projects: ProjectOwnerRepository,
   projectId: string,
 ): Promise<OwnedProject> {
-  if (typeof projectId !== "string" || projectId.trim().length === 0 || projectId.length > 128) {
+  if (!isUuid(projectId)) {
     throw new ResourceNotFoundError();
   }
   const user = await requireAuthenticatedUser(sessions);
