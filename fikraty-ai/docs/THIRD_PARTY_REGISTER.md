@@ -18,6 +18,7 @@
 | @types/react | ^19.2.7 | Type definitions | Pending |
 | @types/react-dom | ^19.2.3 | Type definitions | Pending |
 | pg | 8.23.1 | PostgreSQL client / connection pool | MIT reviewed; dependency notices required; lockfile audit pending |
+| better-auth | 1.7.29 candidate only | Authentication framework | Package MIT; not installed; exact transitive license/security audit pending — see BETTER_AUTH_REVIEW.md |
 | @types/pg | 8.23.1 | PostgreSQL type definitions | MIT reviewed; lockfile audit pending |
 
 **PostgreSQL driver review (2026-11-30):** `pg@8.23.1` is MIT; `@types/pg@8.23.1` is MIT. The reviewed `pg` dependency family includes MIT packages (`pg-cloudflare`, `pg-connection-string`, `pg-pool`, `pg-protocol`, `pg-types`, `pgpass`, `postgres-array`, `postgres-bytea`, `postgres-date`, `postgres-interval`, `xtend`) and ISC packages (`pg-int8`, `split2`). Preserve all notices. PostgreSQL itself uses the permissive PostgreSQL License. Evidence: npm package metadata and license pages for [pg](https://www.npmjs.com/package/pg), [@types/pg](https://www.npmjs.com/package/@types/pg), and [PostgreSQL](https://www.postgresql.org/about/licence/). A generated lockfile and exact resolved-tree scan are still required before commercial release.
