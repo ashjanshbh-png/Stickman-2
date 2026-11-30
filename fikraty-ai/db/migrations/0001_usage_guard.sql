@@ -31,6 +31,30 @@ CREATE TABLE IF NOT EXISTS usage_reservations (
   units INTEGER NOT NULL CHECK (units > 0),
   status TEXT NOT NULL CHECK (status IN ('reserved', 'committed', 'released')),
   expires_at TIMESTAMPTZ NOT NULL,
+  reserved_date DATE NOT NULL,
+  reserved_month CHAR(7) NOT NULL CHECK (reserved_month ~ '^\\d{4}-(0[1-9]|1[0-2]) TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS usage_reservations_expiry_idx
+  ON usage_reservations (expires_at, id) WHERE status = 'reserved';
+
+CREATE TABLE IF NOT EXISTS usage_logs (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id UUID NOT NULL,
+  project_id UUID,
+  capability TEXT NOT NULL CHECK (capability IN ('hooks', 'headlines', 'ad_copy', 'image')),
+  provider TEXT NOT NULL,
+  model TEXT NOT NULL,
+  units_used INTEGER NOT NULL CHECK (units_used >= 0),
+  success BOOLEAN NOT NULL,
+  latency_ms BIGINT NOT NULL CHECK (latency_ms >= 0),
+  error_code TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS usage_logs_user_created_idx
+  ON usage_logs (user_id, created_at DESC);
+),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
