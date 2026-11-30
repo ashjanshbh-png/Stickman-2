@@ -1,9 +1,11 @@
 /**
  * Server-side identity boundary.
  *
- * Implementations must read the session from a verified, HttpOnly-cookie-backed
- * authentication provider. Never implement this interface from request-body
- * user IDs, query parameters, or client-supplied headers.
+ * Implementations must read a verified Better Auth session from its
+ * HttpOnly-cookie-backed server API. Never derive identity from request bodies,
+ * query parameters, or client-supplied headers. Better Auth's session response
+ * includes the user row loaded from the database; projects and quota rows also
+ * carry database foreign keys as a second line of defence.
  */
 export interface SessionSnapshot {
   user?: {
@@ -35,13 +37,19 @@ export class ResourceNotFoundError extends Error {
   }
 }
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export function isUuid(value: unknown): value is string {
+  return typeof value === "string" && UUID_PATTERN.test(value);
+}
+
 export async function requireAuthenticatedUser(
   sessions: SessionProvider,
 ): Promise<AuthenticatedUser> {
   const session = await sessions.getCurrentSession();
   const id = session?.user?.id;
-  if (typeof id !== "string" || id.trim().length === 0 || id.length > 128) {
+  if (!isUuid(id)) {
     throw new AuthenticationRequiredError();
   }
-  return Object.freeze({ id });
+  return Object.freeze({ id: id.toLowerCase() });
 }
