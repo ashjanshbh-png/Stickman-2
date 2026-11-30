@@ -19,6 +19,7 @@ type SystemDbRow = QueryResultRow & {
 type ReservationDbRow = QueryResultRow & {
   id: string; user_id: string; capability: AiCapability; units: number;
   status: "reserved" | "committed" | "released"; expires_at: Date;
+  reserved_date: string; reserved_month: string;
 };
 
 function mapUser(row: UserDbRow): UserQuotaRow {
@@ -47,6 +48,7 @@ function mapReservation(row: ReservationDbRow): UsageReservationRow {
   return {
     id: row.id, userId: row.user_id, capability: row.capability,
     units: Number(row.units), status: row.status, expiresAt: new Date(row.expires_at),
+    reservedDate: String(row.reserved_date).slice(0, 10), reservedMonth: String(row.reserved_month).slice(0, 7),
   };
 }
 
@@ -128,7 +130,7 @@ class PostgresUsageTransaction implements UsageTransaction {
     requireOneRow(system.rowCount, "reserve system cap");
   }
 
-  async settleUsageCounters(params: { userId: string; capability: AiCapability; reservedUnits: number; actualUnits: number }): Promise<void> {
+  async settleUsageCounters(params: { userId: string; capability: AiCapability; reservedUnits: number; actualUnits: number; reservedDate: string; reservedMonth: string }): Promise<void> {
     if (!Number.isSafeInteger(params.reservedUnits) || params.reservedUnits <= 0 ||
         !Number.isSafeInteger(params.actualUnits) || params.actualUnits < 0 ||
         params.actualUnits > params.reservedUnits) {
@@ -138,20 +140,23 @@ class PostgresUsageTransaction implements UsageTransaction {
       userId: params.userId,
       capability: params.capability,
       units: params.reservedUnits - params.actualUnits,
+      reservedDate: params.reservedDate,
+      reservedMonth: params.reservedMonth,
     });
   }
 
-  async createReservation(params: { id: string; userId: string; capability: AiCapability; units: number; expiresAt: Date }): Promise<void> {
+  async createReservation(params: { id: string; userId: string; capability: AiCapability; units: number; expiresAt: Date; reservedDate: string; reservedMonth: string }): Promise<void> {
     await this.client.query(
-      `INSERT INTO usage_reservations (id, user_id, capability, units, status, expires_at)
-       VALUES ($1::uuid, $2::uuid, $3, $4, 'reserved', $5)`,
-      [params.id, params.userId, params.capability, params.units, params.expiresAt],
+      `INSERT INTO usage_reservations (id, user_id, capability, units, status, expires_at, reserved_date, reserved_month)
+       VALUES ($1::uuid, $2::uuid, $3, $4, 'reserved', $5, $6::date, $7)`,
+      [params.id, params.userId, params.capability, params.units, params.expiresAt, params.reservedDate, params.reservedMonth],
     );
   }
 
   async getReservationForUpdate(id: string): Promise<UsageReservationRow | null> {
     const result = await this.client.query<ReservationDbRow>(
-      `SELECT id::text, user_id::text, capability, units, status, expires_at
+      `SELECT id::text, user_id::text, capability, units, status, expires_at,
+              reserved_date::text, reserved_month
        FROM usage_reservations WHERE id = $1::uuid FOR UPDATE`,
       [id],
     );
@@ -160,7 +165,8 @@ class PostgresUsageTransaction implements UsageTransaction {
 
   async getExpiredReservationsForUpdate(now: Date, limit: number): Promise<UsageReservationRow[]> {
     const result = await this.client.query<ReservationDbRow>(
-      `SELECT id::text, user_id::text, capability, units, status, expires_at
+      `SELECT id::text, user_id::text, capability, units, status, expires_at,
+              reserved_date::text, reserved_month
        FROM usage_reservations
        WHERE status = 'reserved' AND expires_at <= $1
        ORDER BY expires_at, id
@@ -180,27 +186,31 @@ class PostgresUsageTransaction implements UsageTransaction {
     requireOneRow(result.rowCount, "finalize reservation");
   }
 
-  async releaseUsageCounters(params: { userId: string; capability: AiCapability; units: number }): Promise<void> {
+  async releaseUsageCounters(params: { userId: string; capability: AiCapability; units: number; reservedDate: string; reservedMonth: string }): Promise<void> {
     if (!Number.isSafeInteger(params.units) || params.units < 0) throw new Error("Invalid release units");
     if (params.units === 0) return;
 
     const user = await this.client.query(
       `UPDATE usage_user_quotas
-       SET used_today = used_today - $3, used_this_month = used_this_month - $3
+       SET used_today = CASE WHEN last_reset_date = $4::date THEN used_today - $3 ELSE used_today END,
+           used_this_month = CASE WHEN last_reset_month = $5 THEN used_this_month - $3 ELSE used_this_month END
        WHERE user_id = $1::uuid AND capability = $2
-         AND used_today >= $3 AND used_this_month >= $3
+         AND (last_reset_date <> $4::date OR used_today >= $3)
+         AND (last_reset_month <> $5 OR used_this_month >= $3)
        RETURNING user_id`,
-      [params.userId, params.capability, params.units],
+      [params.userId, params.capability, params.units, params.reservedDate, params.reservedMonth],
     );
     requireOneRow(user.rowCount, "release user quota");
 
     const system = await this.client.query(
       `UPDATE usage_system_caps
-       SET used_system_today = used_system_today - $2, used_system_this_month = used_system_this_month - $2
+       SET used_system_today = CASE WHEN last_reset_date = $3::date THEN used_system_today - $2 ELSE used_system_today END,
+           used_system_this_month = CASE WHEN last_reset_month = $4 THEN used_system_this_month - $2 ELSE used_system_this_month END
        WHERE capability = $1
-         AND used_system_today >= $2 AND used_system_this_month >= $2
+         AND (last_reset_date <> $3::date OR used_system_today >= $2)
+         AND (last_reset_month <> $4 OR used_system_this_month >= $2)
        RETURNING capability`,
-      [params.capability, params.units],
+      [params.capability, params.units, params.reservedDate, params.reservedMonth],
     );
     requireOneRow(system.rowCount, "release system cap");
   }
