@@ -15,6 +15,7 @@ test("PostgreSQL repository enforces concurrent quotas and atomically settles/re
   const quota = new QuotaService(new PostgresUsageRepository(pool), { reservationTtlMs: 60_000 });
 
   try {
+    await pool.query("INSERT INTO users (id, name, email) VALUES ($1::uuid, 'Quota Test', $2)", [userId, `${userId}@quota.test`]);
     await pool.query(
       `INSERT INTO usage_user_quotas
        (user_id, capability, daily_limit, monthly_limit, used_today, used_this_month, last_reset_date, last_reset_month)
@@ -82,6 +83,7 @@ test("PostgreSQL repository enforces concurrent quotas and atomically settles/re
     await pool.query("DELETE FROM usage_reservations WHERE user_id = $1::uuid", [userId]);
     await pool.query("DELETE FROM usage_user_quotas WHERE user_id = $1::uuid", [userId]);
     await pool.query("DELETE FROM usage_system_caps WHERE capability = 'hooks'");
+    await pool.query("DELETE FROM users WHERE id = $1::uuid", [userId]);
     await pool.end();
   }
 });
@@ -97,6 +99,10 @@ test("global capability cap serializes reservations from different users", {
   const quota = new QuotaService(new PostgresUsageRepository(pool));
 
   try {
+    await pool.query(
+      "INSERT INTO users (id, name, email) VALUES ($1::uuid, 'Quota User One', $3), ($2::uuid, 'Quota User Two', $4)",
+      [firstUser, secondUser, `${firstUser}@quota.test`, `${secondUser}@quota.test`],
+    );
     await pool.query(
       `INSERT INTO usage_user_quotas
        (user_id, capability, daily_limit, monthly_limit, used_today, used_this_month, last_reset_date, last_reset_month)
@@ -129,6 +135,7 @@ test("global capability cap serializes reservations from different users", {
     await pool.query("DELETE FROM usage_reservations WHERE user_id = ANY($1::uuid[])", [[firstUser, secondUser]]);
     await pool.query("DELETE FROM usage_user_quotas WHERE user_id = ANY($1::uuid[])", [[firstUser, secondUser]]);
     await pool.query("DELETE FROM usage_system_caps WHERE capability = 'headlines'");
+    await pool.query("DELETE FROM users WHERE id = ANY($1::uuid[])", [[firstUser, secondUser]]);
     await pool.end();
   }
 });
