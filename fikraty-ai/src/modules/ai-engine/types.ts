@@ -93,18 +93,3 @@ export interface ImageGenerationOutput {
   /** Internal quota units only; not a monetary amount. */
   estimatedUnits: number;
 }
-
-/**
- * Provider-neutral adapter interfaces.
- * Implementations must live in server-only modules and must not be imported
- * by client components. The orchestrator enforces all safety and budget gates.
- */
-export interface TextGeneratorAdapter {
-  readonly providerId: string;
-  generate(input: TextGenerationInput): Promise<TextGenerationOutput>;
-}
-
-export interface ImageGeneratorAdapter {
-  readonly providerId: string;
-  generate(input: ImageGenerationInput): Promise<ImageGenerationOutput>;
-}
