@@ -2,7 +2,9 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "target": "ES2022",
-    "lib": ["ES2022"],
+    "lib": [
+      "ES2022"
+    ],
     "module": "CommonJS",
     "moduleResolution": "Node",
     "noEmit": false,
@@ -10,12 +12,20 @@
     "isolatedModules": false,
     "outDir": ".test-dist",
     "rootDir": ".",
-    "types": ["node"]
+    "types": [
+      "node"
+    ]
   },
   "include": [
     "tests/**/*.test.ts",
     "src/modules/usage-guard/**/*.ts",
-    "src/modules/ai-engine/types.ts"
+    "src/modules/ai-engine/types.ts",
+    "src/modules/auth/**/*.ts",
+    "src/modules/projects/**/*.ts"
   ],
-  "exclude": ["node_modules", ".next", ".test-dist"]
+  "exclude": [
+    "node_modules",
+    ".next",
+    ".test-dist"
+  ]
 }
