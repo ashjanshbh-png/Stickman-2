@@ -37,6 +37,7 @@ export interface UsageGuard {
   checkAndReserve(input: CheckAndReserveInput): Promise<QuotaReservationResult>;
   recordUsage(input: RecordUsageInput): Promise<void>;
   releaseReservation(reservationId: string): Promise<void>;
+  reapExpiredReservations(batchSize?: number): Promise<number>;
 }
 
 /**
