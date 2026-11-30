@@ -81,13 +81,13 @@ class FakeUsageRepository implements UsageRepository, UsageTransaction {
     this.state.system.usedSystemThisMonth += params.units;
   }
 
-  async settleUsageCounters(params: { userId: string; capability: AiCapability; reservedUnits: number; actualUnits: number }) {
+  async settleUsageCounters(params: { userId: string; capability: AiCapability; reservedUnits: number; actualUnits: number; reservedDate: string; reservedMonth: string }) {
     if (params.actualUnits > params.reservedUnits) throw new Error("Actual usage exceeds reservation");
     const unused = params.reservedUnits - params.actualUnits;
-    await this.releaseUsageCounters({ userId: params.userId, capability: params.capability, units: unused });
+    await this.releaseUsageCounters({ userId: params.userId, capability: params.capability, units: unused, reservedDate: params.reservedDate, reservedMonth: params.reservedMonth });
   }
 
-  async createReservation(params: { id: string; userId: string; capability: AiCapability; units: number; expiresAt: Date }) {
+  async createReservation(params: { id: string; userId: string; capability: AiCapability; units: number; expiresAt: Date; reservedDate: string; reservedMonth: string }) {
     this.state.reservations.set(params.id, { ...params, status: "reserved" });
   }
 
@@ -108,12 +108,12 @@ class FakeUsageRepository implements UsageRepository, UsageTransaction {
     row.status = status;
   }
 
-  async releaseUsageCounters(params: { userId: string; capability: AiCapability; units: number }) {
+  async releaseUsageCounters(params: { userId: string; capability: AiCapability; units: number; reservedDate: string; reservedMonth: string }) {
     if (!this.state.user || !this.state.system) throw new Error("Quota rows missing");
-    this.state.user.usedToday -= params.units;
-    this.state.user.usedThisMonth -= params.units;
-    this.state.system.usedSystemToday -= params.units;
-    this.state.system.usedSystemThisMonth -= params.units;
+    if (this.state.user.lastResetDate === params.reservedDate) this.state.user.usedToday -= params.units;
+    if (this.state.user.lastResetMonth === params.reservedMonth) this.state.user.usedThisMonth -= params.units;
+    if (this.state.system.lastResetDate === params.reservedDate) this.state.system.usedSystemToday -= params.units;
+    if (this.state.system.lastResetMonth === params.reservedMonth) this.state.system.usedSystemThisMonth -= params.units;
     if ([this.state.user.usedToday, this.state.user.usedThisMonth,
       this.state.system.usedSystemToday, this.state.system.usedSystemThisMonth].some((value) => value < 0)) {
       throw new Error("Quota counter underflow");
