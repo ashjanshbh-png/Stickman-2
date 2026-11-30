@@ -39,3 +39,10 @@
 
 ## Current implementation status
 The repository currently has a client-side prototype and CI checks. The controls above are requirements, not claims that they are already active.
+
+
+## Approved product-specific controls
+- Guest access is limited and session-based; persistent project saving requires an authenticated account.
+- AI budget is USD 0/month. A global hard-deny must block provider calls unless an officially reviewed zero-cost API passes all acceptance gates.
+- Production rate limits and quotas must use an atomic shared store; process-memory counters are not sufficient.
+- Saved projects and associated media expire 30 days after last activity; cleanup must include derived files and report failures.
