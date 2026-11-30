@@ -89,6 +89,7 @@ The contract must define normalized input/output types, timeout behavior, normal
 
 ### 4.6 Quotas and observability
 - Enforce short-window rate limits and longer-period quotas separately.
+- The usage-guard now has a PostgreSQL repository, an initial SQL migration, atomic user/system counter updates, actual-usage settlement, idempotent release, and bounded expiry cleanup. The migration intentionally has no user/project foreign keys until the authentication and project schemas are finalized; add those constraints in a later migration.
 - Use a shared atomic store for production counters; process-memory counters are test/development only.
 - With a $0 AI ceiling, the global AI budget guard is a hard deny unless a provider is formally approved with a genuinely zero-cost API allowance and no billing exposure.
 - Record latency and outcome for every provider attempt. Record cost only from authoritative provider usage/pricing evidence; do not guess.
@@ -140,7 +141,7 @@ Development, CI, staging, and production must be separate. Do not copy productio
 
 ## 9. Current approval state
 
-- Approved: modular-monolith boundaries, adapter pattern, PostgreSQL relational direction, private object-storage separation, guest/account split, 30-day retention, $0 AI budget guard.
+- Approved: modular-monolith boundaries, adapter pattern, PostgreSQL relational direction, private object-storage separation, guest/account split, 30-day retention, $0 AI budget guard. The quota persistence implementation is being validated in CI against an ephemeral PostgreSQL instance; no production database is connected.
 - Not yet selected: managed PostgreSQL vendor/region, object-storage vendor, authentication service, shared rate-limit service, hosting.
 - Not approved: any AI provider.
 - No runtime security, authentication, database, object storage, or real AI integration is claimed to be complete by this architecture document.
