@@ -154,6 +154,7 @@ export class QuotaService implements UsageGuard {
     const now = new Date();
     return this.repository.withTransaction(async (tx) => {
       const expired = await tx.getExpiredReservationsForUpdate(now, batchSize);
+      let releasedCount = 0;
       for (const reservation of expired) {
         if (reservation.status !== "reserved" || reservation.expiresAt > now) continue;
         await tx.releaseUsageCounters({
@@ -164,8 +165,9 @@ export class QuotaService implements UsageGuard {
           reservedMonth: reservation.reservedMonth,
         });
         await tx.setReservationStatus(reservation.id, "released");
+        releasedCount += 1;
       }
-      return expired.filter((item) => item.status === "reserved" && item.expiresAt <= now).length;
+      return releasedCount;
     });
   }
 
