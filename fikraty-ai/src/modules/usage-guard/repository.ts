@@ -30,6 +30,8 @@ export interface UsageReservationRow {
   units: number;
   status: ReservationStatus;
   expiresAt: Date;
+  reservedDate: string;
+  reservedMonth: string;
 }
 
 /**
@@ -45,14 +47,14 @@ export interface UsageTransaction {
   /** Atomically increments both the user's and the system's daily/monthly counters. */
   reserveUsageCounters(params: { userId: string; capability: AiCapability; units: number }): Promise<void>;
   /** Releases reservedUnits - actualUnits from BOTH counter sets; actualUnits must not exceed reservedUnits. */
-  settleUsageCounters(params: { userId: string; capability: AiCapability; reservedUnits: number; actualUnits: number }): Promise<void>;
-  createReservation(params: { id: string; userId: string; capability: AiCapability; units: number; expiresAt: Date }): Promise<void>;
+  settleUsageCounters(params: { userId: string; capability: AiCapability; reservedUnits: number; actualUnits: number; reservedDate: string; reservedMonth: string }): Promise<void>;
+  createReservation(params: { id: string; userId: string; capability: AiCapability; units: number; expiresAt: Date; reservedDate: string; reservedMonth: string }): Promise<void>;
   getReservationForUpdate(id: string): Promise<UsageReservationRow | null>;
   /** Selects expired reserved rows in stable order using FOR UPDATE SKIP LOCKED, capped by limit. */
   getExpiredReservationsForUpdate(now: Date, limit: number): Promise<UsageReservationRow[]>;
   setReservationStatus(id: string, status: Exclude<ReservationStatus, "reserved">): Promise<void>;
   /** Atomically decrements both the user's and system's daily/monthly counters. */
-  releaseUsageCounters(params: { userId: string; capability: AiCapability; units: number }): Promise<void>;
+  releaseUsageCounters(params: { userId: string; capability: AiCapability; units: number; reservedDate: string; reservedMonth: string }): Promise<void>;
   insertUsageLog(params: {
     userId: string;
     projectId?: string;
