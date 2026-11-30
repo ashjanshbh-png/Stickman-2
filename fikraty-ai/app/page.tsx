@@ -139,6 +139,13 @@ export default function Home() {
   }
 
   function prepare() {
+    const value = workspace === "content" ? idea.trim() : productName.trim();
+    if (!value) {
+      setGenerated(false);
+      setValidationMessage(workspace === "content" ? t.validationIdea : t.validationProduct);
+      return;
+    }
+    setValidationMessage("");
     setGenerated(true);
   }
 
