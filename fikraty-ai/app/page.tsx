@@ -31,6 +31,8 @@ const copy = {
     funny: "مرح",
     generate: "جهّز أفكاري",
     safeNote: "هذه نسخة تجريبية للواجهة. لا يتم إرسال فكرتك إلى أي خدمة ذكاء اصطناعي حالياً.",
+    validationIdea: "اكتب فكرتك أولاً قبل المتابعة.",
+    validationProduct: "اكتب اسم المنتج أو المشروع أولاً.",
     adTitle: "أنشئ إعلاناً لمنتجك أو مشروعك",
     adDesc: "جهّز صورة إعلانية ورسالة واضحة تساعد الناس على التواصل معك.",
     productName: "اسم المنتج أو المشروع",
@@ -82,6 +84,8 @@ const copy = {
     funny: "Playful",
     generate: "Prepare my ideas",
     safeNote: "Interface preview only. Your idea is not sent to any AI service yet.",
+    validationIdea: "Please describe your idea before continuing.",
+    validationProduct: "Please enter a product or business name first.",
     adTitle: "Create an ad for your product or business",
     adDesc: "Prepare an ad visual and a clear message that helps people contact you.",
     productName: "Product or business name",
@@ -120,6 +124,7 @@ export default function Home() {
   const [category, setCategory] = useState("product");
   const [contact, setContact] = useState("whatsapp");
   const [generated, setGenerated] = useState(false);
+  const [validationMessage, setValidationMessage] = useState("");
   const t = copy[language];
   const isArabic = language === "ar";
 
@@ -233,7 +238,7 @@ export default function Home() {
               <button className="primary-button w-full sm:w-auto" onClick={prepare}>✦ {t.adGenerate}</button>
             </div>
           )}
-          <p className="mt-5 rounded-xl bg-[#f8f6ff] px-4 py-3 text-xs leading-6 text-[#77718f]">ⓘ {t.safeNote}</p>
+          {validationMessage && <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{validationMessage}</p>}\n          <p className="mt-5 rounded-xl bg-[#f8f6ff] px-4 py-3 text-xs leading-6 text-[#77718f]">ⓘ {t.safeNote}</p>
         </section>
 
         <aside className="panel flex min-h-[420px] flex-col p-5 sm:p-7">
