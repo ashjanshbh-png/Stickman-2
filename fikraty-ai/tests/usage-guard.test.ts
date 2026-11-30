@@ -212,3 +212,20 @@ test("concurrent reservations cannot exceed a locked user quota", async () => {
   assert.equal(repository.state.user!.usedToday, 2);
   assert.equal(repository.state.system!.usedSystemToday, 2);
 });
+
+test("releasing a reservation after UTC rollover does not subtract from the new period", async () => {
+  const repository = new FakeUsageRepository();
+  const quota = service(repository);
+  const reserved = await quota.checkAndReserve({ userId: "user-1", capability: "hooks", requestedUnits: 1 });
+  const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  repository.state.user!.usedToday = 0;
+  repository.state.system!.usedSystemToday = 0;
+  repository.state.user!.lastResetDate = tomorrow;
+  repository.state.system!.lastResetDate = tomorrow;
+
+  await quota.releaseReservation(reserved.reservationId!);
+  assert.equal(repository.state.user!.usedToday, 0);
+  assert.equal(repository.state.system!.usedSystemToday, 0);
+  assert.equal(repository.state.user!.usedThisMonth, 0);
+  assert.equal(repository.state.system!.usedSystemThisMonth, 0);
+});
