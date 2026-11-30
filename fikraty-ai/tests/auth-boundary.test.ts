@@ -23,7 +23,7 @@ test("only the authenticated owner can access a project", async () => {
   assert.deepEqual(await requireOwnedProject(sessions, projects, "project-1"), {
     id: "project-1", ownerUserId: "owner-1",
   });
-  await assert.rejects(requireOwnedProject(sessions, projects, "project-2"), { code: "NOT_FOUND" });
+  await assert.rejects(requireOwnedProject(sessions, projects, "project-2"), (error: unknown) => error instanceof Error && "code" in error && error.code === "NOT_FOUND");
 });
 
 test("project access rejects unauthenticated requests before looking up ownership", async () => {
