@@ -36,12 +36,27 @@ jobs:
       - name: Verify clean install
         working-directory: fikraty-ai
         run: npm ci --no-audit --no-fund
-      - name: Commit lockfile on this branch
+      - name: Commit generated lockfile
         run: |
-          if ! git diff --quiet -- fikraty-ai/package-lock.json; then
+          test -f fikraty-ai/package-lock.json
+          git add fikraty-ai/package-lock.json
+          if ! git diff --cached --quiet; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add fikraty-ai/package-lock.json
             git commit -m "chore(security): add reproducible npm lockfile"
-            git push origin HEAD:${{ github.ref_name }}
+            git pull --rebase origin "${{ github.ref_name }}"
+            git push origin HEAD:"${{ github.ref_name }}"
           fi
+      - name: Audit dependency vulnerabilities
+        working-directory: fikraty-ai
+        run: npm audit --audit-level=moderate
+      - name: Generate CycloneDX software bill of materials
+        working-directory: fikraty-ai
+        run: npm sbom --sbom-format cyclonedx > sbom.cdx.json
+      - name: Upload dependency inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: fikraty-ai-dependency-sbom
+          path: fikraty-ai/sbom.cdx.json
+          if-no-files-found: error
+          retention-days: 30
