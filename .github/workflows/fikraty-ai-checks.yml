@@ -48,7 +48,7 @@ jobs:
       - name: Install exact locked dependencies
         run: npm ci --no-audit --no-fund
       - name: Audit dependency vulnerabilities
-        run: npm audit --audit-level=high
+        run: npm audit --audit-level=moderate
       - name: Generate CycloneDX software bill of materials
         run: npm sbom --sbom-format cyclonedx > sbom.cdx.json
       - name: Upload dependency inventory
