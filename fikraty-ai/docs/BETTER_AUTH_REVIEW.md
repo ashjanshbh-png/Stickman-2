@@ -44,3 +44,26 @@ The remaining session, account, and verification tables must be generated from t
 - `AI_GENERATION_ENABLED=false` remains mandatory.
 - No credentials or real secrets are to be committed.
 - Installation requires the complete transitive license review and owner approval.
+
+## Security advisory cross-check (2026-12-01)
+
+The GitHub Security Advisories page was checked on 2026-12-01. The following Better Auth core advisories published in September/November 2026 list fixed versions no later than 1.7.16 or 1.7.7, so the candidate 1.7.29 is above those stated fixed-version thresholds:
+
+- GHSA-9hm7-xhfp-cx58 — OAuth email verification claim handling; affected versions below 1.7.16 (plus an earlier beta range); fixed in 1.7.16.
+- GHSA-g95c-wqvr-8c3j — restricted admin phone-number update permission; affected versions below 1.7.16 (plus an earlier beta range); fixed in 1.7.16.
+- GHSA-2f9c-7xj7-gh55 — email OTP attempt race/address binding; affected versions below 1.7.16 (plus an earlier beta range); fixed in 1.7.16.
+- GHSA-hwq2-v29r-p69r — email-change link account binding; affected versions below 1.7.16 (plus an earlier beta range); fixed in 1.7.16.
+- GHSA-965c-763c-88jm — OAuth state/Magic Link token confusion; affected versions below 1.7.7; fixed in 1.7.7.
+
+This is a scoped advisory check, not proof that every advisory or transitive dependency is clear. Avoid enabling Magic Link, email OTP, OAuth, admin, phone-number, or email-change plugins until each exact feature/configuration has a separate threat review and tests. The app currently has no selected OAuth providers or outbound email service.
+
+Sources:
+- https://github.com/better-auth/better-auth/security/advisories/GHSA-9hm7-xhfp-cx58
+- https://github.com/better-auth/better-auth/security/advisories/GHSA-g95c-wqvr-8c3j
+- https://github.com/better-auth/better-auth/security/advisories/GHSA-2f9c-7xj7-gh55
+- https://github.com/better-auth/better-auth/security/advisories/GHSA-hwq2-v29r-p69r
+- https://github.com/better-auth/better-auth/security/advisories/GHSA-965c-763c-88jm
+
+## Current decision after advisory review
+
+The advisory versions reviewed above do not by themselves disqualify 1.7.29. However, Better Auth remains NOT APPROVED for installation until the generated lockfile, exact production and development dependency tree, all package licenses/notices, full npm audit output, and a no-cost account recovery/verification design have been reviewed. Do not add Better Auth or its CLI yet.
