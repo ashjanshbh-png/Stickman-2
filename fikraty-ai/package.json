@@ -12,7 +12,8 @@
     "test": "npm run test:compile && node --test .test-dist/tests/*.test.js",
     "db:migrate": "node scripts/migrate-usage-guard.mjs",
     "security:audit": "npm audit --audit-level=high",
-    "security:sbom": "npm sbom --sbom-format cyclonedx"
+    "security:sbom": "npm sbom --sbom-format cyclonedx",
+    "security:verify": "npm audit --audit-level=moderate && npm sbom --sbom-format cyclonedx"
   },
   "dependencies": {
     "next": "16.4.6",
